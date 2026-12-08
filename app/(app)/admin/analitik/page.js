@@ -7,12 +7,13 @@ import { STATUS } from '@/lib/client/constants';
 import { useToast } from '@/components/Providers';
 import { PageHeader, PageLoader, StatCard, Spinner, ErrorBox, Avatar, EmptyState } from '@/components/ui';
 
-const GROUPS = [['category', 'Kategori'], ['status', 'Status'], ['period', 'Periode'], ['region', 'Wilayah']];
+const GROUPS = [['category', 'Kategori'], ['status', 'Status'], ['department', 'Dinas'], ['period', 'Periode'], ['region', 'Wilayah']];
 
 export default function AnalyticsPage() {
   const toast = useToast();
   const [cats, setCats] = useState([]);
-  const [f, setF] = useState({ date_from: '', date_to: '', category_id: '', status: '' });
+  const [f, setF] = useState({ date_from: '', date_to: '', category_id: '', status: '', department_id: '' });
+  const [departments, setDepartments] = useState([]);
   const [group, setGroup] = useState('category');
   const [interval, setPeriodInterval] = useState('month');
   const [summary, setSummary] = useState(null);
@@ -20,7 +21,10 @@ export default function AnalyticsPage() {
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState('');
 
-  useEffect(() => { api('/categories?include_inactive=true').then((r) => setCats(r.data)).catch(() => {}); }, []);
+  useEffect(() => {
+    api('/categories?include_inactive=true').then((r) => setCats(r.data)).catch(() => {});
+    api('/departments').then((r) => setDepartments(r.data)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     setSummary(null);
@@ -30,8 +34,8 @@ export default function AnalyticsPage() {
   }, [f, group, interval]);
 
   useEffect(() => {
-    api(`/analytics/officer-activity${qs({ date_from: f.date_from, date_to: f.date_to })}`).then((r) => setOfficers(r.data)).catch(() => setOfficers([]));
-  }, [f.date_from, f.date_to]);
+    api(`/analytics/officer-activity${qs({ date_from: f.date_from, date_to: f.date_to, department_id: f.department_id })}`).then((r) => setOfficers(r.data)).catch(() => setOfficers([]));
+  }, [f.date_from, f.date_to, f.department_id]);
 
   const doExport = async (format) => {
     setExporting(format);
@@ -67,13 +71,19 @@ export default function AnalyticsPage() {
           </div>
         } />
 
-      <div className="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
         <label className="text-xs font-semibold text-slate-500">Dari tanggal<input type="date" className="input mt-1" value={f.date_from} onChange={set('date_from')} /></label>
         <label className="text-xs font-semibold text-slate-500">Sampai tanggal<input type="date" className="input mt-1" value={f.date_to} onChange={set('date_to')} /></label>
         <label className="text-xs font-semibold text-slate-500">Kategori
           <select className="input mt-1" value={f.category_id} onChange={set('category_id')}>
             <option value="">Semua kategori</option>
             {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-slate-500">Dinas
+          <select className="input mt-1" value={f.department_id} onChange={set('department_id')}>
+            <option value="">Semua dinas</option>
+            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>
         <label className="text-xs font-semibold text-slate-500">Status
@@ -89,7 +99,7 @@ export default function AnalyticsPage() {
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard label="Total laporan" value={summary?.total} icon={FileText} />
         <StatCard label="Diselesaikan" value={summary?.resolved} icon={CheckCircle2} tone="emerald" />
-        <StatCard label="Belum ditangani" value={summary?.unhandled} icon={Hourglass} tone="amber" hint="Dikirim, diperiksa, atau terverifikasi" />
+        <StatCard label="Belum ditangani" value={summary?.unhandled} icon={Hourglass} tone="amber" hint="Belum mulai ditangani petugas (termasuk ditunda)" />
       </div>
 
       <div className="card mb-6 p-5">
@@ -127,14 +137,15 @@ export default function AnalyticsPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[600px] text-sm">
               <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <tr><th className="px-5 py-3">Petugas</th><th className="px-5 py-3 text-right">Ditugaskan</th><th className="px-5 py-3 text-right">Ditangani</th><th className="px-5 py-3 text-right">Selesai</th><th className="px-5 py-3 text-right">Rata-rata penyelesaian</th></tr>
+                <tr><th className="px-5 py-3">Petugas</th><th className="px-5 py-3">Dinas</th><th className="px-5 py-3 text-right">Ditugaskan</th><th className="px-5 py-3 text-right">Ditangani</th><th className="px-5 py-3 text-right">Selesai</th><th className="px-5 py-3 text-right">Rata-rata penyelesaian</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {officers.map((o) => (
                   <tr key={o.officer.id}>
                     <td className="px-5 py-3"><div className="flex items-center gap-3"><Avatar name={o.officer.name} className="h-8 w-8 text-xs" /><span className="font-semibold">{o.officer.name}</span></div></td>
+                    <td className="px-5 py-3 text-slate-500">{o.department?.name || '—'}</td>
                     <td className="px-5 py-3 text-right">{o.assigned}</td>
-                    <td className="px-5 py-3 text-right">{o.in_progress}</td>
+                    <td className="px-5 py-3 text-right">{o.in_progress + o.pending_verification}</td>
                     <td className="px-5 py-3 text-right font-bold text-emerald-600">{o.resolved}</td>
                     <td className="px-5 py-3 text-right text-slate-500">{o.avg_resolution_hours == null ? '—' : `${o.avg_resolution_hours} jam`}</td>
                   </tr>

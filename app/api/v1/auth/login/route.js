@@ -1,6 +1,6 @@
 import { handle, ok, readJson, Errors, ApiError, clientIp } from '@/lib/server/http';
 import { queryOne } from '@/lib/server/db';
-import { issueTokens, verifyPassword } from '@/lib/server/auth';
+import { issueTokens, verifyPassword, USER_SELECT } from '@/lib/server/auth';
 import { rateLimit } from '@/lib/server/rateLimit';
 
 export const POST = handle(async (req) => {
@@ -13,7 +13,7 @@ export const POST = handle(async (req) => {
   if (!password) errors.password = ['Password wajib diisi.'];
   if (Object.keys(errors).length) throw Errors.validation(errors);
 
-  const user = await queryOne('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL', [email]);
+  const user = await queryOne(`${USER_SELECT} WHERE u.email = ? AND u.deleted_at IS NULL`, [email]);
   if (!user || !(await verifyPassword(password, user.password_hash))) {
     throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email atau password salah');
   }

@@ -13,7 +13,7 @@ export const GET = handle(async (req, { params }) => {
 export const PATCH = handle(async (req, { params }) => {
   const user = await requireUser(req);
   const r = await findAccessibleReport(user, params.reportId);
-  if (user.role !== 'citizen') throw Errors.forbiddenRole('Hanya pemilik laporan yang dapat mengubah laporan');
+  if (user.role !== 'citizen' || r.user_id !== user.id) throw Errors.forbiddenRole('Hanya pemilik laporan yang dapat mengubah laporan');
   if (r.status !== 'submitted') throw Errors.conflict('REPORT_NOT_EDITABLE', 'Laporan tidak lagi berstatus submitted sehingga tidak dapat diubah');
   const data = await validateReportFields(await readJson(req), { partial: true });
   const keys = Object.keys(data);
@@ -29,7 +29,7 @@ export const PATCH = handle(async (req, { params }) => {
 export const DELETE = handle(async (req, { params }) => {
   const user = await requireUser(req);
   const r = await findAccessibleReport(user, params.reportId);
-  if (user.role === 'officer') throw Errors.forbiddenRole('Petugas tidak dapat menghapus laporan');
+  if (!['citizen', 'admin'].includes(user.role)) throw Errors.forbiddenRole('Hanya pemilik laporan atau admin yang dapat menghapus laporan');
   if (user.role === 'citizen' && r.status !== 'submitted') {
     throw Errors.conflict('REPORT_NOT_EDITABLE', 'Laporan yang sudah diproses tidak dapat dihapus');
   }

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { MapPin, ChevronRight, UserCheck, ImageOff } from 'lucide-react';
+import { MapPin, ChevronRight, UserCheck, ImageOff, Building2 } from 'lucide-react';
 import { StatusBadge } from '@/components/ui';
 import { timeAgo } from '@/lib/client/constants';
 import { categoryVisual } from '@/lib/client/categoryIcon';
@@ -29,9 +29,12 @@ export default function ReportItem({ report: r, href, showOfficer = false }) {
         <p className="mt-1 truncate font-bold text-ink-900 group-hover:text-accent">{r.title}</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
           <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{r.address || r.location?.address}</span></span>
-          {showOfficer && (
+          {r.department && (
+            <span className="inline-flex items-center gap-1"><Building2 className="h-3.5 w-3.5" /> {r.department.code || r.department.name}</span>
+          )}
+          {showOfficer && r.department && (
             <span className="inline-flex items-center gap-1">
-              <UserCheck className="h-3.5 w-3.5" /> {r.assigned_officer?.name || <i>Belum ditugaskan</i>}
+              <UserCheck className="h-3.5 w-3.5" /> {r.assigned_officer?.name || <i>Belum ada petugas</i>}
             </span>
           )}
           <span>{timeAgo(r.created_at)}</span>

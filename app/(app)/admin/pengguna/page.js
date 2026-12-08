@@ -7,22 +7,28 @@ import { ROLE_LABEL, formatDate } from '@/lib/client/constants';
 import { useAuth, useToast } from '@/components/Providers';
 import { PageHeader, PageLoader, EmptyState, Pagination, Modal, Field, Spinner, Avatar, ErrorBox } from '@/components/ui';
 
+const NEEDS_DEPT = ['officer', 'department_admin'];
+
 const ROLE_CHIP = {
   citizen: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   officer: 'bg-sky-50 text-sky-700 ring-sky-200',
+  department_admin: 'bg-teal-50 text-teal-700 ring-teal-200',
   admin: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
 };
 
 export default function UsersPage() {
   const { user: me } = useAuth();
   const toast = useToast();
-  const [f, setF] = useState({ role: '', is_active: '', search: '', page: 1 });
+  const [f, setF] = useState({ role: '', department_id: '', is_active: '', search: '', page: 1 });
   const [search, setSearch] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [modal, setModal] = useState(null);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
+  const [departments, setDepartments] = useState([]);
+
+  useEffect(() => { api('/departments').then((r) => setDepartments(r.data)).catch(() => {}); }, []);
 
   const load = useCallback(() => {
     api(`/users${qs(f)}`).then(setResult).catch((e) => setError(e.message));
@@ -35,10 +41,10 @@ export default function UsersPage() {
     const d = modal.data;
     try {
       if (modal.mode === 'create') {
-        await api('/users', { method: 'POST', body: { name: d.name, email: d.email, phone: d.phone || undefined, password: d.password, role: d.role } });
+        await api('/users', { method: 'POST', body: { name: d.name, email: d.email, phone: d.phone || undefined, password: d.password, role: d.role, department_id: d.department_id || undefined } });
         toast.success('Akun berhasil dibuat');
       } else {
-        await api(`/users/${d.id}`, { method: 'PATCH', body: { name: d.name, phone: d.phone || null, role: d.role } });
+        await api(`/users/${d.id}`, { method: 'PATCH', body: { name: d.name, phone: d.phone || null, role: d.role, department_id: NEEDS_DEPT.includes(d.role) ? d.department_id || null : null } });
         toast.success('Data pengguna diperbarui');
       }
       setModal(null);
@@ -59,8 +65,8 @@ export default function UsersPage() {
 
   return (
     <>
-      <PageHeader title="Manajemen Pengguna" subtitle="Buat akun petugas dan kelola status akun pengguna."
-        action={<button className="btn-primary" onClick={() => { setErrors({}); setModal({ mode: 'create', data: { role: 'officer' } }); }}><UserPlus className="h-4 w-4" /> Tambah akun</button>} />
+      <PageHeader title="Manajemen Pengguna" subtitle="Buat akun Admin Dinas / Admin LaporWarga dan kelola status akun. Akun petugas dikelola oleh Admin Dinas masing-masing."
+        action={<button className="btn-primary" onClick={() => { setErrors({}); setModal({ mode: 'create', data: { role: 'department_admin' } }); }}><UserPlus className="h-4 w-4" /> Tambah akun</button>} />
 
       <div className="card overflow-hidden">
         <div className="flex flex-wrap gap-3 border-b border-slate-100 p-4">
@@ -71,6 +77,10 @@ export default function UsersPage() {
           <select className="input w-auto" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value, page: 1 })} aria-label="Role">
             <option value="">Semua role</option>
             {Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <select className="input w-auto" value={f.department_id} onChange={(e) => setF({ ...f, department_id: e.target.value, page: 1 })} aria-label="Dinas">
+            <option value="">Semua dinas</option>
+            {departments.map((d) => <option key={d.id} value={d.id}>{d.code}</option>)}
           </select>
           <select className="input w-auto" value={f.is_active} onChange={(e) => setF({ ...f, is_active: e.target.value, page: 1 })} aria-label="Status">
             <option value="">Semua status</option>
@@ -83,7 +93,7 @@ export default function UsersPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <tr><th className="px-5 py-3">Pengguna</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Bergabung</th><th className="px-5 py-3 text-right">Aksi</th></tr>
+                <tr><th className="px-5 py-3">Pengguna</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Dinas</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Bergabung</th><th className="px-5 py-3 text-right">Aksi</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {result.data.map((u) => (
@@ -95,6 +105,7 @@ export default function UsersPage() {
                       </div>
                     </td>
                     <td className="px-5 py-3"><span className={`chip ${ROLE_CHIP[u.role]}`}>{ROLE_LABEL[u.role]}</span></td>
+                    <td className="px-5 py-3 text-slate-500">{u.department?.code || '—'}</td>
                     <td className="px-5 py-3">
                       <span className={`chip ${u.is_active ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-slate-100 text-slate-500 ring-slate-200'}`}>
                         {u.is_active ? 'Aktif' : 'Nonaktif'}
@@ -122,7 +133,7 @@ export default function UsersPage() {
         )}
       </div>
 
-      <Modal open={!!modal} onClose={() => setModal(null)} title={modal?.mode === 'create' ? 'Tambah akun petugas / admin' : 'Ubah pengguna'}
+      <Modal open={!!modal} onClose={() => setModal(null)} title={modal?.mode === 'create' ? 'Tambah akun Admin Dinas / Admin' : 'Ubah pengguna'}
         footer={<><button className="btn-secondary" onClick={() => setModal(null)}>Batal</button><button className="btn-primary" disabled={busy} onClick={save}>{busy && <Spinner className="h-4 w-4" />} Simpan</button></>}>
         {modal && (
           <div className="space-y-4">
@@ -136,10 +147,19 @@ export default function UsersPage() {
             <Field label="Role" error={errors.role} required>
               <select className="input" value={modal.data.role} onChange={setD('role')}>
                 {modal.mode === 'edit' && <option value="citizen">Masyarakat</option>}
-                <option value="officer">Petugas</option>
-                <option value="admin">Administrator</option>
+                {modal.mode === 'edit' && <option value="officer">Petugas</option>}
+                <option value="department_admin">Admin Dinas</option>
+                <option value="admin">Admin LaporWarga</option>
               </select>
             </Field>
+            {NEEDS_DEPT.includes(modal.data.role) && (
+              <Field label="Dinas" error={errors.department_id} required>
+                <select className="input" value={modal.data.department_id || ''} onChange={setD('department_id')}>
+                  <option value="">— Pilih dinas —</option>
+                  {departments.filter((d) => d.is_active || d.id === modal.data.department_id).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+              </Field>
+            )}
             {modal.mode === 'create' && (
               <Field label="Password awal" error={errors.password} required hint="Minimal 8 karakter. Minta pengguna mengganti setelah login.">
                 <input className="input" type="password" value={modal.data.password || ''} onChange={setD('password')} />

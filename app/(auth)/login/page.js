@@ -10,6 +10,7 @@ import { Field, ErrorBox, Spinner } from '@/components/ui';
 const DEMO = [
   ['Warga', 'warga@laporwarga.test'],
   ['Petugas', 'petugas@laporwarga.test'],
+  ['Admin Dinas', 'adminpupr@laporwarga.test'],
   ['Admin', 'admin@laporwarga.test'],
 ];
 

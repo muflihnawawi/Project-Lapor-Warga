@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { MapPin, Calendar, ShieldCheck, MessageSquare } from 'lucide-react';
+import { MapPin, Calendar, ShieldCheck, MessageSquare, Building2 } from 'lucide-react';
 import { useAuth } from '@/components/Providers';
 import { api } from '@/lib/client/api';
 import { formatDateTime } from '@/lib/client/constants';
@@ -48,6 +48,7 @@ export default function PublicReportDetail({ params }) {
             <div className="space-y-3 p-4 text-sm">
               <p className="flex gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /> {r.location.address}</p>
               <p className="flex gap-2"><Calendar className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /> {formatDateTime(r.created_at)}</p>
+              {r.department && <p className="flex gap-2"><Building2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /> {r.department.name}</p>}
             </div>
           </div>
           <div className="flex gap-3 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800">

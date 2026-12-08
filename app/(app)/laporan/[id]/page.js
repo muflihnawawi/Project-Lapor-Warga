@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { MapPin, Calendar, Tag, UserCheck, User, Globe2, Lock, ExternalLink, History, MessageSquare, Users } from 'lucide-react';
+import { MapPin, Calendar, Tag, UserCheck, User, Globe2, Lock, ExternalLink, History, MessageSquare, Users, Building2, PauseCircle, Undo2 } from 'lucide-react';
 import { useAuth } from '@/components/Providers';
 import { api } from '@/lib/client/api';
 import { STATUS, formatDateTime } from '@/lib/client/constants';
@@ -11,7 +11,8 @@ import Map from '@/components/Map';
 import PhotoGallery from '@/components/PhotoGallery';
 import StatusTimeline, { StatusStepper } from '@/components/StatusTimeline';
 import CommentSection from '@/components/CommentSection';
-import { CitizenActions, OfficerActions, AdminActions } from '@/components/ReportActions';
+import { CitizenActions, OfficerActions, AdminActions, DepartmentAdminActions } from '@/components/ReportActions';
+import { ResolutionSubmissions, ObjectionPanel } from '@/components/ReportExtras';
 
 export default function ReportDetailPage({ params }) {
   const { user } = useAuth();
@@ -19,12 +20,14 @@ export default function ReportDetailPage({ params }) {
   const [history, setHistory] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [error, setError] = useState(null);
+  const [version, setVersion] = useState(0);
 
   const load = useCallback(async () => {
     try {
       const [r, h] = await Promise.all([api(`/reports/${params.id}`), api(`/reports/${params.id}/status-history`)]);
       setReport(r.data);
       setHistory(h.data);
+      setVersion((v) => v + 1);
       if (user.role !== 'citizen') {
         api(`/reports/${params.id}/assignment/history`).then((a) => setAssignments(a.data)).catch(() => {});
       }
@@ -42,7 +45,6 @@ export default function ReportDetailPage({ params }) {
 
   const { Icon, cls } = categoryVisual(report.category.name);
   const evidence = report.photos.filter((p) => p.type === 'evidence');
-  const resolution = report.photos.filter((p) => p.type === 'resolution');
   const { latitude: lat, longitude: lng } = report.location;
 
   return (
@@ -56,6 +58,17 @@ export default function ReportDetailPage({ params }) {
         {report.status === 'rejected' && report.rejection_reason && (
           <p className="mx-auto mt-3 max-w-xl rounded-xl bg-rose-50 px-4 py-3 text-center text-sm text-rose-700">
             <b>Alasan penolakan:</b> {report.rejection_reason}
+          </p>
+        )}
+        {report.status === 'deferred' && report.deferred && (
+          <p className="mx-auto mt-3 flex max-w-xl items-start justify-center gap-2 rounded-xl bg-stone-100 px-4 py-3 text-sm text-stone-700">
+            <PauseCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span><b>Ditunda:</b> {report.deferred.reason}{report.deferred.expected_follow_up_year && <> · estimasi tindak lanjut <b>{report.deferred.expected_follow_up_year}</b></>}</span>
+          </p>
+        )}
+        {report.status === 'returned' && user.role !== 'citizen' && report.return_reason && (
+          <p className="mx-auto mt-3 flex max-w-xl items-start justify-center gap-2 rounded-xl bg-orange-50 px-4 py-3 text-sm text-orange-800">
+            <Undo2 className="mt-0.5 h-4 w-4 shrink-0" /><span><b>Alasan pengembalian dinas:</b> {report.return_reason}</span>
           </p>
         )}
       </div>
@@ -74,12 +87,9 @@ export default function ReportDetailPage({ params }) {
             <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-700">{report.description}</p>
           </section>
 
-          {resolution.length > 0 && (
-            <section className="card p-5">
-              <h2 className="mb-3 font-bold text-emerald-700">Bukti penyelesaian</h2>
-              <PhotoGallery photos={resolution} />
-            </section>
-          )}
+          <ResolutionSubmissions reportId={report.id} version={version} />
+
+          {user.role !== 'officer' && <ObjectionPanel report={report} role={user.role} version={version} onChanged={load} />}
 
           <section className="card overflow-hidden">
             <div className="p-5 pb-3">
@@ -109,7 +119,8 @@ export default function ReportDetailPage({ params }) {
         </div>
 
         <aside className="space-y-6">
-          {user.role === 'citizen' && <CitizenActions report={report} />}
+          {user.role === 'citizen' && <CitizenActions report={report} onChanged={load} />}
+          {user.role === 'department_admin' && <DepartmentAdminActions report={report} onChanged={load} />}
           {user.role === 'officer' && <OfficerActions report={report} onChanged={load} />}
           {user.role === 'admin' && <AdminActions report={report} onChanged={load} />}
 
@@ -118,6 +129,7 @@ export default function ReportDetailPage({ params }) {
               [Calendar, 'Dikirim', formatDateTime(report.created_at)],
               [Tag, 'Kategori', report.category.name],
               report.reporter && [User, 'Pelapor', report.reporter.name],
+              [Building2, 'Dinas penanggung jawab', report.department?.name || 'Belum disalurkan'],
               [UserCheck, 'Petugas', report.assigned_officer?.name || 'Belum ditugaskan'],
               report.resolved_at && [Calendar, 'Selesai', formatDateTime(report.resolved_at)],
             ].filter(Boolean).map(([I, k, v]) => (
@@ -137,9 +149,14 @@ export default function ReportDetailPage({ params }) {
               <ul className="space-y-4">
                 {assignments.map((a) => (
                   <li key={a.id} className="flex gap-3">
-                    <Avatar name={a.officer.name} className="h-8 w-8 text-xs" />
+                    {a.assignment_type === 'department'
+                      ? <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent"><Building2 className="h-4 w-4" /></span>
+                      : <Avatar name={a.officer?.name || '?'} className="h-8 w-8 text-xs" />}
                     <div className="text-sm">
-                      <p className="font-semibold">{a.officer.name} {a.is_current && <span className="chip ml-1 bg-emerald-50 py-0 text-[10px] text-emerald-700 ring-emerald-200">Aktif</span>}</p>
+                      <p className="font-semibold">
+                        {a.assignment_type === 'department' ? <>Disalurkan ke {a.department?.name}</> : <>Petugas: {a.officer?.name}</>}
+                        {a.is_current && <span className="chip ml-1 bg-emerald-50 py-0 text-[10px] text-emerald-700 ring-emerald-200">Aktif</span>}
+                      </p>
                       <p className="text-xs text-slate-500">{formatDateTime(a.assigned_at)} · oleh {a.assigned_by.name}</p>
                       {a.reason && <p className="mt-1 text-xs text-ink-700">Alasan: {a.reason}</p>}
                       {a.notes && <p className="mt-1 text-xs text-slate-500">Catatan: {a.notes}</p>}

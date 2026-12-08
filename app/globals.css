@@ -9,6 +9,7 @@
 .theme-citizen { --accent: 26 126 84; --accent-soft: 236 250 243; }
 .theme-officer { --accent: 3 105 161; --accent-soft: 236 246 253; }
 .theme-admin   { --accent: 79 70 229; --accent-soft: 238 240 255; }
+.theme-department_admin { --accent: 13 148 136; --accent-soft: 240 253 250; }
 
 html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
 body {

@@ -1,6 +1,6 @@
 import { handle, ok, readJson, Errors } from '@/lib/server/http';
-import { query, queryOne } from '@/lib/server/db';
-import { requireUser, serializeUser } from '@/lib/server/auth';
+import { query } from '@/lib/server/db';
+import { requireUser, serializeUser, findUser } from '@/lib/server/auth';
 
 export const GET = handle(async (req) => {
   const user = await requireUser(req);
@@ -26,5 +26,5 @@ export const PATCH = handle(async (req) => {
   if (Object.keys(errors).length) throw Errors.validation(errors);
   if (!sets.length) throw Errors.validation({ name: ['Tidak ada data yang diubah.'] });
   await query(`UPDATE users SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`, [...params, new Date(), user.id]);
-  return ok(serializeUser(await queryOne('SELECT * FROM users WHERE id = ?', [user.id])), 'Profil berhasil diperbarui');
+  return ok(serializeUser(await findUser(user.id)), 'Profil berhasil diperbarui');
 });

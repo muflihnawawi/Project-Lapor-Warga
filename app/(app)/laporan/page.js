@@ -6,14 +6,15 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, FilePlus2, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '@/components/Providers';
 import { api, qs } from '@/lib/client/api';
-import { STATUS } from '@/lib/client/constants';
+import { STATUS, STATUS_TABS } from '@/lib/client/constants';
 import { PageHeader, PageLoader, EmptyState, Pagination, ErrorBox } from '@/components/ui';
 import ReportItem from '@/components/ReportItem';
 
 const TITLES = {
-  citizen: ['Laporan Saya', 'Semua laporan yang pernah Anda kirim beserta statusnya.'],
-  officer: ['Tugas Saya', 'Laporan yang ditugaskan kepada Anda.'],
-  admin: ['Semua Laporan', 'Kelola, verifikasi, dan tugaskan laporan masyarakat.'],
+  citizen: ['Laporan Saya', 'Semua laporan yang pernah Anda kirim beserta status dan dinas penanggung jawab.'],
+  officer: ['Tugas Saya', 'Laporan yang ditugaskan Admin Dinas kepada Anda.'],
+  department_admin: ['Laporan Dinas', 'Laporan yang disalurkan ke dinas Anda: tunjuk petugas, kembalikan, atau sahkan penyelesaian.'],
+  admin: ['Semua Laporan', 'Verifikasi, salurkan ke dinas, dan pantau laporan lintas dinas.'],
 };
 
 function ReportList() {
@@ -22,6 +23,7 @@ function ReportList() {
   const sp = useSearchParams();
   const [cats, setCats] = useState([]);
   const [officers, setOfficers] = useState([]);
+  const [departments, setDepartments] = useState([]);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState(sp.get('search') || '');
@@ -31,6 +33,7 @@ function ReportList() {
     status: sp.get('status') || '',
     category_id: sp.get('category_id') || '',
     officer_id: sp.get('officer_id') || '',
+    department_id: sp.get('department_id') || '',
     date_from: sp.get('date_from') || '',
     date_to: sp.get('date_to') || '',
     sort: sp.get('sort') || 'newest',
@@ -46,7 +49,8 @@ function ReportList() {
 
   useEffect(() => {
     api('/categories').then((r) => setCats(r.data)).catch(() => {});
-    if (user.role === 'admin') api('/users?role=officer&per_page=100').then((r) => setOfficers(r.data)).catch(() => {});
+    if (user.role === 'admin') api('/departments').then((r) => setDepartments(r.data)).catch(() => {});
+    if (user.role === 'department_admin') api('/officers?per_page=100').then((r) => setOfficers(r.data)).catch(() => {});
   }, [user.role]);
 
   useEffect(() => {
@@ -66,7 +70,7 @@ function ReportList() {
       />
 
       <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-        {[['', 'Semua'], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])].map(([k, label]) => (
+        {[['', 'Semua'], ...(STATUS_TABS[user.role] || []).map((k) => [k, STATUS[k].label])].map(([k, label]) => (
           <button key={k || 'all'} onClick={() => setParam({ status: k })}
             className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
               filters.status === k ? 'bg-accent text-white shadow-sm' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
@@ -93,6 +97,12 @@ function ReportList() {
               {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
             {user.role === 'admin' && (
+              <select className="input" value={filters.department_id} onChange={(e) => setParam({ department_id: e.target.value })} aria-label="Dinas">
+                <option value="">Semua dinas</option>
+                {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+            )}
+            {user.role === 'department_admin' && (
               <select className="input" value={filters.officer_id} onChange={(e) => setParam({ officer_id: e.target.value })} aria-label="Petugas">
                 <option value="">Semua petugas</option>
                 {officers.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -114,7 +124,7 @@ function ReportList() {
         ) : result.data.length === 0 ? (
           <EmptyState
             title="Tidak ada laporan"
-            desc={filters.status || filters.search ? 'Coba ubah filter atau kata kunci pencarian.' : user.role === 'officer' ? 'Belum ada laporan yang ditugaskan kepada Anda.' : 'Belum ada laporan.'}
+            desc={filters.status || filters.search ? 'Coba ubah filter atau kata kunci pencarian.' : user.role === 'officer' ? 'Belum ada laporan yang ditugaskan kepada Anda.' : user.role === 'department_admin' ? 'Belum ada laporan yang disalurkan ke dinas Anda.' : 'Belum ada laporan.'}
           />
         ) : (
           <>

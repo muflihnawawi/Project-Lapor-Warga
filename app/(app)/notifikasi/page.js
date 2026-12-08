@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, CheckCheck, Send, BadgeCheck, RefreshCw, XCircle, CheckCircle2, ClipboardList } from 'lucide-react';
+import {
+  Bell, CheckCheck, Send, BadgeCheck, RefreshCw, XCircle, CheckCircle2, ClipboardList, Building2, Undo2, PauseCircle,
+  ShieldCheck, RotateCcw, MessageSquareWarning, HelpCircle,
+} from 'lucide-react';
 import { api, qs } from '@/lib/client/api';
 import { timeAgo } from '@/lib/client/constants';
 import { useToast } from '@/components/Providers';
@@ -15,6 +18,14 @@ const TYPE = {
   report_rejected: [XCircle, 'bg-rose-50 text-rose-600'],
   report_resolved: [CheckCircle2, 'bg-emerald-50 text-emerald-600'],
   report_assigned: [ClipboardList, 'bg-amber-50 text-amber-600'],
+  report_assigned_department: [Building2, 'bg-cyan-50 text-cyan-600'],
+  report_returned: [Undo2, 'bg-orange-50 text-orange-600'],
+  report_deferred: [PauseCircle, 'bg-stone-100 text-stone-600'],
+  resolution_submitted: [ShieldCheck, 'bg-fuchsia-50 text-fuchsia-600'],
+  resolution_returned: [RotateCcw, 'bg-rose-50 text-rose-600'],
+  objection_submitted: [MessageSquareWarning, 'bg-amber-50 text-amber-600'],
+  objection_reviewed: [MessageSquareWarning, 'bg-sky-50 text-sky-600'],
+  clarification_requested: [HelpCircle, 'bg-sky-50 text-sky-600'],
 };
 
 export default function NotificationsPage() {

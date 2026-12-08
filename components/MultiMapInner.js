@@ -10,6 +10,11 @@ export const STATUS_HEX = {
   under_review: '#f59e0b',
   verified: '#0ea5e9',
   in_progress: '#8b5cf6',
+  assigned_to_department: '#06b6d4',
+  assigned_to_officer: '#6366f1',
+  pending_verification: '#d946ef',
+  returned: '#f97316',
+  deferred: '#78716c',
   resolved: '#10b981',
   rejected: '#f43f5e',
 };

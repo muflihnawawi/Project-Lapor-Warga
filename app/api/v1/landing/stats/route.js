@@ -9,8 +9,8 @@ export const GET = handle(async (req) => {
   const [a] = await query(
     `SELECT COUNT(*) AS total,
             COALESCE(SUM(status = 'resolved'), 0) AS resolved,
-            COALESCE(SUM(status IN ('submitted','under_review','verified','in_progress')), 0) AS in_process,
-            COALESCE(SUM(status IN ('verified','in_progress','resolved')), 0) AS verified_total,
+            COALESCE(SUM(status NOT IN ('resolved','rejected')), 0) AS in_process,
+            COALESCE(SUM(status NOT IN ('submitted','under_review','rejected')), 0) AS verified_total,
             AVG(CASE WHEN status = 'resolved' THEN TIMESTAMPDIFF(MINUTE, created_at, resolved_at) END) AS avg_minutes,
             COALESCE(SUM(created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 30 DAY)), 0) AS last_30_days
      FROM reports WHERE deleted_at IS NULL`

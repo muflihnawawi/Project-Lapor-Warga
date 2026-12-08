@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   FileText, Hourglass, CheckCircle2, XCircle, FilePlus2, ArrowRight, ClipboardList, PlayCircle, Inbox, UserX, Globe2,
-  Users, BarChart3, Wrench,
+  Users, BarChart3, Wrench, Building2, ShieldCheck, Undo2, PauseCircle, MessageSquareWarning, HardHat, Send,
 } from 'lucide-react';
 import { useAuth } from '@/components/Providers';
 import { api } from '@/lib/client/api';
@@ -25,6 +25,7 @@ export default function DashboardPage() {
   if (!data) return <PageLoader />;
   if (data.role === 'citizen') return <CitizenDashboard d={data} name={user.name} />;
   if (data.role === 'officer') return <OfficerDashboard d={data} name={user.name} />;
+  if (data.role === 'department_admin') return <DepartmentDashboard d={data} name={user.name} />;
   return <AdminDashboard d={data} name={user.name} />;
 }
 
@@ -74,7 +75,7 @@ function CitizenDashboard({ d, name }) {
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Total laporan" value={d.total_reports} icon={FileText} />
-        <StatCard label="Sedang diproses" value={d.in_process} icon={Hourglass} tone="amber" />
+        <StatCard label="Sedang diproses" value={d.in_process} icon={Hourglass} tone="amber" hint={d.deferred ? `${d.deferred} ditunda` : undefined} />
         <StatCard label="Selesai" value={d.resolved} icon={CheckCircle2} tone="emerald" />
         <StatCard label="Ditolak" value={d.rejected} icon={XCircle} tone="rose" />
       </div>
@@ -126,15 +127,15 @@ function OfficerDashboard({ d, name }) {
         <div>
           <p className="text-sm font-semibold text-accent"><Greeting name={name} /></p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Ringkasan tugas lapangan</h1>
-          <p className="mt-1 text-sm text-slate-500">Laporan yang ditugaskan kepada Anda oleh administrator.</p>
+          <p className="mt-1 text-sm text-slate-500">Laporan yang ditugaskan kepada Anda oleh Admin Dinas.</p>
         </div>
-        <Link href="/laporan?status=verified" className="btn-primary"><PlayCircle className="h-4 w-4" /> Mulai tangani tugas</Link>
+        <Link href="/laporan?status=assigned_to_officer" className="btn-primary"><PlayCircle className="h-4 w-4" /> Mulai tangani tugas</Link>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Total ditugaskan" value={d.total_assigned} icon={ClipboardList} />
-        <StatCard label="Belum ditindaklanjuti" value={d.not_yet_handled} icon={Inbox} tone="amber" hint="Status terverifikasi" />
-        <StatCard label="Sedang ditangani" value={d.in_progress} icon={Wrench} tone="violet" />
+        <StatCard label="Belum ditindaklanjuti" value={d.not_yet_handled} icon={Inbox} tone="amber" hint="Petugas ditunjuk, belum dimulai" />
+        <StatCard label="Sedang ditangani" value={d.in_progress} icon={Wrench} tone="violet" hint={`${d.waiting_verification} menunggu pengesahan`} />
         <StatCard label="Selesai" value={d.resolved} icon={CheckCircle2} tone="emerald" />
       </div>
 
@@ -145,7 +146,7 @@ function OfficerDashboard({ d, name }) {
             items={d.latest_reports}
             moreHref="/laporan"
             emptyTitle="Belum ada tugas"
-            emptyDesc="Laporan yang ditugaskan admin kepada Anda akan tampil di sini."
+            emptyDesc="Laporan yang ditugaskan Admin Dinas kepada Anda akan tampil di sini."
           />
         </div>
         <div className="card h-fit p-5">
@@ -154,7 +155,8 @@ function OfficerDashboard({ d, name }) {
             {[
               ['Buka tugas', 'Periksa detail laporan, foto, dan titik lokasi pada peta.'],
               ['Mulai tangani', 'Ubah status menjadi "Ditangani" saat menuju lokasi.'],
-              ['Selesaikan', 'Unggah foto bukti penyelesaian lalu tandai selesai.'],
+              ['Kirim bukti', 'Unggah deskripsi dan foto bukti penyelesaian.'],
+              ['Pengesahan', 'Admin Dinas memeriksa bukti lalu mengesahkan atau meminta perbaikan.'],
             ].map(([t, desc], i) => (
               <li key={t} className="flex gap-3">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-bold text-accent">{i + 1}</span>
@@ -177,7 +179,7 @@ function AdminDashboard({ d, name }) {
         <div>
           <p className="text-sm font-semibold text-accent"><Greeting name={name} /></p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Dashboard Administrator</h1>
-          <p className="mt-1 text-sm text-slate-500">Pantau seluruh laporan yang masuk ke sistem.</p>
+          <p className="mt-1 text-sm text-slate-500">Verifikasi laporan, salurkan ke dinas, dan pantau penanganan lintas dinas.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/laporan?status=submitted" className="btn-primary"><Inbox className="h-4 w-4" /> Laporan masuk</Link>
@@ -185,13 +187,36 @@ function AdminDashboard({ d, name }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard label="Total laporan" value={d.total_reports} icon={FileText} />
         <StatCard label="Menunggu verifikasi" value={d.waiting_verification} icon={Hourglass} tone="amber" />
-        <StatCard label="Diproses" value={d.in_process} icon={Wrench} tone="violet" />
-        <StatCard label="Selesai" value={d.resolved} icon={CheckCircle2} tone="emerald" />
-        <StatCard label="Ditolak" value={d.rejected} icon={XCircle} tone="rose" />
-        <StatCard label="Belum ditugaskan" value={d.unassigned} icon={UserX} tone="sky" />
+        <StatCard label="Siap disalurkan" value={d.ready_to_distribute} icon={UserX} tone="sky" hint="Terverifikasi, belum ke dinas" />
+        <StatCard label="Ditangani dinas" value={d.in_process} icon={Wrench} tone="violet" />
+        <StatCard label="Dikembalikan dinas" value={d.returned} icon={Undo2} tone="amber" />
+        <StatCard label="Ditunda" value={d.deferred} icon={PauseCircle} tone="slate" />
+        <StatCard label="Selesai" value={d.resolved} icon={CheckCircle2} tone="emerald" hint={`${d.rejected} ditolak`} />
+        <StatCard label="Keberatan terbuka" value={d.open_objections} icon={MessageSquareWarning} tone="rose" />
+      </div>
+
+      <div className="card overflow-hidden">
+        <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-bold">Penanganan per dinas</h2></div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-sm">
+            <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <tr><th className="px-5 py-3">Dinas</th><th className="px-5 py-3 text-right">Total</th><th className="px-5 py-3 text-right">Aktif</th><th className="px-5 py-3 text-right">Selesai</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {d.by_department.map((x) => (
+                <tr key={x.department.id} className="hover:bg-slate-50/60">
+                  <td className="px-5 py-3"><Link href={`/laporan?department_id=${x.department.id}`} className="font-semibold hover:text-accent">{x.department.name}</Link></td>
+                  <td className="px-5 py-3 text-right">{x.total}</td>
+                  <td className="px-5 py-3 text-right">{x.active}</td>
+                  <td className="px-5 py-3 text-right font-bold text-emerald-600">{x.resolved}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -237,8 +262,10 @@ function AdminDashboard({ d, name }) {
         </div>
         <div className="space-y-3">
           {[
-            ['/admin/pengguna', Users, 'Kelola pengguna', 'Buat akun petugas, aktif/nonaktifkan akun'],
-            ['/admin/kategori', FileText, 'Kelola kategori', 'Tambah dan atur kategori laporan'],
+            ['/admin/keberatan', MessageSquareWarning, 'Keberatan warga', 'Tinjau keberatan atas laporan selesai'],
+            ['/admin/dinas', Building2, 'Kelola dinas', 'Data dinas dan status aktif'],
+            ['/admin/pengguna', Users, 'Kelola pengguna', 'Akun Admin Dinas & admin'],
+            ['/admin/kategori', FileText, 'Kategori & pemetaan', 'Pemetaan kategori ke dinas'],
             ['/admin/analitik', BarChart3, 'Statistik & ekspor', 'Ringkasan, aktivitas petugas, PDF/Excel'],
           ].map(([href, Icon, t, desc]) => (
             <Link key={href} href={href} className="card flex items-center gap-4 p-4 transition hover:shadow-md">
@@ -247,6 +274,62 @@ function AdminDashboard({ d, name }) {
               <ArrowRight className="h-5 w-5 text-slate-300" />
             </Link>
           ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DepartmentDashboard({ d, name }) {
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-accent"><Greeting name={name} /></p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">{d.department?.name || 'Dashboard Dinas'}</h1>
+          <p className="mt-1 text-sm text-slate-500">Terima laporan dari Admin LaporWarga, tunjuk petugas, dan sahkan hasil pekerjaan.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/laporan?status=assigned_to_department" className="btn-primary"><Inbox className="h-4 w-4" /> Laporan masuk</Link>
+          <Link href="/laporan?status=pending_verification" className="btn-secondary"><ShieldCheck className="h-4 w-4" /> Perlu pengesahan</Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+        <StatCard label="Laporan masuk" value={d.incoming} icon={Inbox} tone="sky" hint="Belum ada petugas" />
+        <StatCard label="Petugas ditunjuk" value={d.assigned} icon={HardHat} tone="slate" />
+        <StatCard label="Sedang ditangani" value={d.in_progress} icon={Wrench} tone="violet" />
+        <StatCard label="Menunggu pengesahan" value={d.pending_verification} icon={Send} tone="amber" />
+        <StatCard label="Selesai" value={d.resolved} icon={CheckCircle2} tone="emerald" />
+        <StatCard label="Dikembalikan/ditunda" value={d.returned} icon={Undo2} tone="rose" />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <RecentList title="Perlu tindakan" items={d.latest_reports} moreHref="/laporan" showOfficer
+            emptyTitle="Tidak ada yang perlu ditindaklanjuti" emptyDesc="Laporan baru dan hasil pekerjaan yang menunggu pengesahan tampil di sini." />
+        </div>
+        <div className="space-y-3">
+          <Link href="/dinas/petugas" className="card flex items-center gap-4 p-4 transition hover:shadow-md">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent/10 text-accent"><Users className="h-5 w-5" /></span>
+            <div className="flex-1"><p className="font-bold">{d.active_officers} petugas aktif</p><p className="text-xs text-slate-500">Kelola akun petugas dinas</p></div>
+            <ArrowRight className="h-5 w-5 text-slate-300" />
+          </Link>
+          <div className="card p-5">
+            <h2 className="font-bold">Alur kerja dinas</h2>
+            <ol className="mt-4 space-y-4 text-sm">
+              {[
+                ['Terima laporan', 'Periksa laporan yang disalurkan admin ke dinas Anda.'],
+                ['Tunjuk petugas', 'Pilih petugas aktif, atau kembalikan ke admin dengan alasan.'],
+                ['Sahkan hasil', 'Periksa bukti dari petugas, sahkan selesai atau minta perbaikan.'],
+              ].map(([t, desc], i) => (
+                <li key={t} className="flex gap-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-bold text-accent">{i + 1}</span>
+                  <div><p className="font-bold">{t}</p><p className="text-xs text-slate-500">{desc}</p></div>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
       </div>
     </div>

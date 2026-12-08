@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Home, FilePlus2, FileText, Globe2, Bell, UserCircle2, LogOut, Menu, X, LayoutDashboard, ClipboardList, Users, Tags,
-  BarChart3, ScrollText, Megaphone,
+  BarChart3, ScrollText, Megaphone, Building2, MessageSquareWarning, HardHat,
 } from 'lucide-react';
 import { useAuth } from '@/components/Providers';
 import { Logo, Avatar, PageLoader } from '@/components/ui';
@@ -47,6 +47,24 @@ const THEMES = {
       { href: '/profil', label: 'Profil', icon: UserCircle2 },
     ],
   },
+  department_admin: {
+    panel: 'Panel Admin Dinas',
+    sidebar: 'bg-[#0d3b38] text-teal-50',
+    logoLight: true,
+    group: 'text-teal-200/60',
+    item: 'text-teal-50/80 hover:bg-white/10 hover:text-white',
+    active: 'bg-teal-500/25 text-white ring-1 ring-inset ring-teal-300/30',
+    footer: 'border-white/10',
+    nav: [
+      { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { href: '/laporan', label: 'Laporan Dinas', icon: ClipboardList },
+      { href: '/dinas/petugas', label: 'Petugas Dinas', icon: HardHat },
+      { href: '/publik', label: 'Laporan Publik', icon: Globe2 },
+      { group: 'Akun' },
+      { href: '/notifikasi', label: 'Notifikasi', icon: Bell, badge: true },
+      { href: '/profil', label: 'Profil', icon: UserCircle2 },
+    ],
+  },
   admin: {
     panel: 'Panel Administrator',
     sidebar: 'bg-slate-900 text-slate-300',
@@ -60,8 +78,10 @@ const THEMES = {
       { href: '/laporan', label: 'Semua Laporan', icon: ClipboardList },
       { href: '/publik', label: 'Laporan Publik', icon: Globe2 },
       { group: 'Manajemen' },
+      { href: '/admin/keberatan', label: 'Keberatan Warga', icon: MessageSquareWarning },
+      { href: '/admin/dinas', label: 'Dinas', icon: Building2 },
       { href: '/admin/pengguna', label: 'Pengguna', icon: Users },
-      { href: '/admin/kategori', label: 'Kategori', icon: Tags },
+      { href: '/admin/kategori', label: 'Kategori & Pemetaan', icon: Tags },
       { href: '/admin/pengumuman', label: 'Pengumuman', icon: Megaphone },
       { group: 'Analitik' },
       { href: '/admin/analitik', label: 'Statistik & Ekspor', icon: BarChart3 },
@@ -150,7 +170,7 @@ export default function AppShell({ children }) {
           <Avatar name={user.name} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold">{user.name}</p>
-            <p className="truncate text-xs opacity-60">{ROLE_LABEL[user.role]}</p>
+            <p className="truncate text-xs opacity-60">{user.department?.code ? `${ROLE_LABEL[user.role]} · ${user.department.code}` : ROLE_LABEL[user.role]}</p>
           </div>
           <button onClick={doLogout} className="rounded-lg p-2 opacity-70 hover:bg-black/5 hover:opacity-100" title="Keluar" aria-label="Keluar">
             <LogOut className="h-5 w-5" />

@@ -6,7 +6,7 @@ import { rateLimit } from '@/lib/server/rateLimit';
 import { getFiles, readPhotos, savePhotos, removeFiles } from '@/lib/server/upload';
 import { notify } from '@/lib/server/events';
 import {
-  REPORT_SELECT, buildReportFilters, serializeSummary, serializeDetail, getReportRow, validateReportFields, randomCode,
+  REPORT_SELECT, buildReportFilters, serializeSummary, serializeDetail, getReportRow, validateReportFields, randomCode, scopeWhere,
 } from '@/lib/server/reports';
 
 export const GET = handle(async (req) => {
@@ -15,12 +15,17 @@ export const GET = handle(async (req) => {
   const { page, perPage, offset } = getPagination(sp);
   const where = [];
   const params = [];
-  if (user.role === 'citizen') { where.push('r.user_id = ?'); params.push(user.id); }
-  if (user.role === 'officer') { where.push('r.assigned_officer_id = ?'); params.push(user.id); }
-  if (user.role === 'admin' && sp.get('officer_id')) {
-    if (!isUuid(sp.get('officer_id'))) throw Errors.validation({ officer_id: ['officer_id tidak valid.'] });
-    where.push('r.assigned_officer_id = ?');
-    params.push(sp.get('officer_id'));
+  const [scope, scopeParams] = scopeWhere(user);
+  if (scope) { where.push(scope); params.push(...scopeParams); }
+  for (const [key, col, roles] of [
+    ['officer_id', 'r.assigned_officer_id', ['admin', 'department_admin']],
+    ['department_id', 'r.department_id', ['admin']],
+  ]) {
+    const v = sp.get(key);
+    if (!v || !roles.includes(user.role)) continue;
+    if (!isUuid(v)) throw Errors.validation({ [key]: [`${key} tidak valid.`] });
+    where.push(`${col} = ?`);
+    params.push(v);
   }
   buildReportFilters(sp, where, params);
   const w = where.length ? ` AND ${where.join(' AND ')}` : '';
@@ -98,8 +103,8 @@ export const POST = handle(async (req) => {
         await query('INSERT INTO report_photos (id, report_id, type, url, is_public, created_at) VALUES (?,?,?,?,0,?)', [s.id, reportId, 'evidence', s.url, now], conn);
       }
       await query(
-        'INSERT INTO status_histories (id, report_id, from_status, to_status, notes, changed_by, changed_at) VALUES (?,?,NULL,?,?,?,?)',
-        [uuid(), reportId, 'submitted', 'Laporan dikirim oleh pelapor.', user.id, now], conn
+        'INSERT INTO status_histories (id, report_id, from_status, to_status, notes, changed_by, actor_role, changed_at) VALUES (?,?,NULL,?,?,?,?,?)',
+        [uuid(), reportId, 'submitted', 'Laporan dikirim oleh pelapor.', user.id, user.role, now], conn
       );
       await notify(conn, user.id, 'report_submitted', 'Laporan berhasil dikirim',
         `Laporan ${reportNumber} telah kami terima dan akan segera diperiksa.`, { id: reportId, report_number: reportNumber });

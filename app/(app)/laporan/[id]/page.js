@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { MapPin, Calendar, Tag, UserCheck, User, Globe2, Lock, ExternalLink, History, MessageSquare, Users, Building2, PauseCircle, Undo2 } from 'lucide-react';
 import { useAuth } from '@/components/Providers';
 import { api } from '@/lib/client/api';
+import { useLiveRefresh } from '@/lib/client/realtime';
 import { STATUS, formatDateTime } from '@/lib/client/constants';
 import { categoryVisual } from '@/lib/client/categoryIcon';
 import { PageHeader, PageLoader, StatusBadge, EmptyState, Avatar } from '@/components/ui';
@@ -37,6 +38,8 @@ export default function ReportDetailPage({ params }) {
   }, [params.id, user.role]);
 
   useEffect(() => { load(); }, [load]);
+  // Perubahan status/penugasan/keberatan oleh pengguna lain langsung tampil.
+  useLiveRefresh(load, (e) => e.report_id === params.id && (e.type === 'report' || e.type === 'objection'));
 
   if (error) {
     return <EmptyState title={error.status === 404 ? 'Laporan tidak ditemukan' : 'Gagal memuat laporan'} desc={error.message} />;

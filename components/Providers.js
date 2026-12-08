@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, X, Bell } from 'lucide-react';
 import { api, getSession, setSession } from '@/lib/client/api';
 
 const AuthCtx = createContext(null);
@@ -63,7 +63,7 @@ function ToastProvider({ children }) {
     setItems((x) => [...x, { id, message, type }]);
     setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), 4500);
   }, []);
-  const toast = useMemo(() => ({ success: (m) => push(m, 'success'), error: (m) => push(m, 'error') }), [push]);
+  const toast = useMemo(() => ({ success: (m) => push(m, 'success'), error: (m) => push(m, 'error'), info: (m) => push(m, 'info') }), [push]);
   return (
     <ToastCtx.Provider value={toast}>
       {children}
@@ -73,11 +73,13 @@ function ToastProvider({ children }) {
             key={t.id}
             role="status"
             className={`pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border bg-white px-4 py-3 text-sm shadow-lg ${
-              t.type === 'error' ? 'border-rose-200' : 'border-emerald-200'
+              t.type === 'error' ? 'border-rose-200' : t.type === 'info' ? 'border-sky-200' : 'border-emerald-200'
             }`}
           >
             {t.type === 'error' ? (
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+            ) : t.type === 'info' ? (
+              <Bell className="mt-0.5 h-5 w-5 shrink-0 text-sky-600" />
             ) : (
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
             )}

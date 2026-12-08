@@ -3,6 +3,7 @@ import { query, queryOne, transaction } from '@/lib/server/db';
 import { requireUser } from '@/lib/server/auth';
 import { getFiles, readPhotos, savePhotos, removeFiles, MAX_FILES } from '@/lib/server/upload';
 import { findAccessibleReport, serializePhoto } from '@/lib/server/reports';
+import { publishReport } from '@/lib/server/realtime';
 
 export const POST = handle(async (req, { params }) => {
   const user = await requireUser(req);
@@ -27,6 +28,7 @@ export const POST = handle(async (req, { params }) => {
         await query('INSERT INTO report_photos (id, report_id, type, url, is_public, created_at) VALUES (?,?,?,?,0,?)', [s.id, r.id, 'evidence', s.url, now], conn);
       }
       await query('UPDATE reports SET updated_at = ? WHERE id = ?', [now, r.id], conn);
+      publishReport(conn, r);
     });
   } catch (e) {
     await removeFiles(saved);

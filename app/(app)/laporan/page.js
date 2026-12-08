@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, FilePlus2, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '@/components/Providers';
 import { api, qs } from '@/lib/client/api';
+import { useLiveRefresh, isReportListEvent } from '@/lib/client/realtime';
 import { STATUS, STATUS_TABS } from '@/lib/client/constants';
 import { PageHeader, PageLoader, EmptyState, Pagination, ErrorBox } from '@/components/ui';
 import ReportItem from '@/components/ReportItem';
@@ -58,6 +59,9 @@ function ReportList() {
     setError('');
     api(`/reports${key}`).then(setResult).catch((e) => setError(e.message));
   }, [key]);
+
+  // Laporan baru / perubahan status langsung memperbarui daftar tanpa menampilkan loader.
+  useLiveRefresh(() => api(`/reports${key}`).then(setResult).catch(() => {}), isReportListEvent);
 
   const [title, subtitle] = TITLES[user.role];
 

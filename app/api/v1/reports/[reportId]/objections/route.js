@@ -6,6 +6,7 @@ import { getFiles, readPhotos, savePhotos, removeFiles } from '@/lib/server/uplo
 import { findAccessibleReport } from '@/lib/server/reports';
 import { OBJECTION_SELECT, serializeObjections } from '@/lib/server/objections';
 import { text } from '@/lib/server/workflow';
+import { publishReport } from '@/lib/server/realtime';
 
 const notAllowed = (msg) => Errors.conflict('OBJECTION_NOT_ALLOWED', msg);
 
@@ -62,6 +63,7 @@ export const POST = handle(async (req, { params }) => {
           [s.id, report.id, id, s.url, now], conn
         );
       }
+      publishReport(conn, report, 'objection');
       await audit(conn, user.id, 'objection.created', 'report_objection', id, { report_id: report.id, reason }, clientIp(req));
       await notifyRole(conn, 'admin', null, 'objection_submitted', 'Keberatan warga baru',
         `Pelapor mengajukan keberatan atas laporan ${report.report_number}: ${reason}`, report);

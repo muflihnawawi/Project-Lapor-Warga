@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, MessageSquareWarning } from 'lucide-react';
 import { api, qs } from '@/lib/client/api';
+import { useLiveRefresh } from '@/lib/client/realtime';
 import { OBJECTION_STATUS, timeAgo } from '@/lib/client/constants';
 import { PageHeader, PageLoader, EmptyState, Pagination, ErrorBox } from '@/components/ui';
 
@@ -24,6 +25,7 @@ export default function ObjectionsPage() {
     setResult(null);
     api(`/objections${qs({ status: tab, page })}`).then(setResult).catch((e) => setError(e.message));
   }, [tab, page]);
+  useLiveRefresh(() => api(`/objections${qs({ status: tab, page })}`).then(setResult).catch(() => {}), (e) => e.type === 'objection');
 
   return (
     <>

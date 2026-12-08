@@ -2,6 +2,7 @@ import { handle, ok, Errors, assertUuid } from '@/lib/server/http';
 import { query, queryOne, transaction } from '@/lib/server/db';
 import { requireUser } from '@/lib/server/auth';
 import { findAccessibleReport } from '@/lib/server/reports';
+import { publishReport } from '@/lib/server/realtime';
 
 export const DELETE = handle(async (req, { params }) => {
   const user = await requireUser(req);
@@ -21,6 +22,7 @@ export const DELETE = handle(async (req, { params }) => {
     );
     if (n <= 1) throw Errors.validation({ photos: ['Laporan harus memiliki minimal satu foto bukti.'] });
     await query('UPDATE report_photos SET deleted_at = ? WHERE id = ?', [new Date(), photo.id], conn);
+    publishReport(conn, r);
   });
   return ok(undefined, 'Foto berhasil dihapus');
 });

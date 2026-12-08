@@ -2,6 +2,7 @@ import { handle, ok, paged, readJson, Errors, getPagination, pageMeta } from '@/
 import { query, queryOne, uuid } from '@/lib/server/db';
 import { requireUser } from '@/lib/server/auth';
 import { findViewableReport, serializeComment, COMMENT_SELECT, validateBody } from '@/lib/server/comments';
+import { publishReport } from '@/lib/server/realtime';
 
 export const GET = handle(async (req, { params }) => {
   const user = await requireUser(req);
@@ -22,5 +23,6 @@ export const POST = handle(async (req, { params }) => {
   const id = uuid();
   const now = new Date();
   await query('INSERT INTO comments (id, report_id, user_id, body, created_at, updated_at) VALUES (?,?,?,?,?,?)', [id, r.id, user.id, body, now, now]);
+  publishReport(undefined, r, 'comment');
   return ok(serializeComment(await queryOne(`${COMMENT_SELECT} AND c.id = ?`, [id])), 'Komentar berhasil ditambahkan', 201);
 });

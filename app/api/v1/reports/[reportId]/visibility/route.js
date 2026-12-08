@@ -3,6 +3,7 @@ import { query, transaction } from '@/lib/server/db';
 import { requireUser } from '@/lib/server/auth';
 import { audit } from '@/lib/server/events';
 import { findAccessibleReport, serializeDetail, getReportRow } from '@/lib/server/reports';
+import { publishReport } from '@/lib/server/realtime';
 
 export const PATCH = handle(async (req, { params }) => {
   const admin = await requireUser(req, ['admin']);
@@ -23,6 +24,7 @@ export const PATCH = handle(async (req, { params }) => {
       await query('UPDATE report_photos SET is_public = 0 WHERE report_id = ?', [r.id], conn);
       if (ids.length) await query('UPDATE report_photos SET is_public = 1 WHERE report_id = ? AND id IN (?)', [r.id, ids], conn);
     }
+    publishReport(conn, r);
     await audit(conn, admin.id, 'report.visibility_changed', 'report', r.id, { visibility: b.visibility, public_photo_ids: ids }, clientIp(req));
   });
   return ok(await serializeDetail(await getReportRow(r.id), admin), 'Visibilitas laporan diperbarui');

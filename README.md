@@ -117,4 +117,9 @@ Perubahan database: tabel baru `departments`, `category_departments`, `resolutio
 - Waktu disimpan UTC dan dikembalikan dalam format ISO 8601 `+07:00` (WIB).
 - Foto disajikan lewat URL acak (UUID) tanpa pemeriksaan login, karena tag `<img>` tidak dapat mengirim token.
 - Rate limit disimpan di memori (cukup untuk satu server).
+- **Pembaruan real-time** lewat Server-Sent Events di `GET /api/v1/stream` (header `Authorization`; klien memakai fetch streaming).
+  Setelah transaksi berhasil commit, server mengirim sinyal `notification`, `report`, `comment`, atau `objection` hanya ke
+  pengguna yang berhak (pelapor, dinas, petugas terkait, admin). Halaman lalu memuat ulang datanya lewat API biasa, sehingga
+  isi laporan tidak pernah dikirim lewat stream. Koneksi ditutup tiap 10 menit untuk memeriksa ulang token, lalu tersambung
+  otomatis. Event bus disimpan di memori, jadi cukup untuk satu proses server; untuk beberapa instance perlu Redis pub/sub.
 - Peta memakai OpenStreetMap; tombol "Isi alamat dari peta" memakai Nominatim (butuh internet).

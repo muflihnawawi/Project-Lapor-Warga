@@ -5,6 +5,7 @@ import { requireUser } from '@/lib/server/auth';
 import { rateLimit } from '@/lib/server/rateLimit';
 import { getFiles, readPhotos, savePhotos, removeFiles } from '@/lib/server/upload';
 import { notify } from '@/lib/server/events';
+import { publishReport } from '@/lib/server/realtime';
 import {
   REPORT_SELECT, buildReportFilters, serializeSummary, serializeDetail, getReportRow, validateReportFields, randomCode, scopeWhere,
 } from '@/lib/server/reports';
@@ -106,6 +107,7 @@ export const POST = handle(async (req) => {
         'INSERT INTO status_histories (id, report_id, from_status, to_status, notes, changed_by, actor_role, changed_at) VALUES (?,?,NULL,?,?,?,?,?)',
         [uuid(), reportId, 'submitted', 'Laporan dikirim oleh pelapor.', user.id, user.role, now], conn
       );
+      publishReport(conn, { id: reportId, user_id: user.id });
       await notify(conn, user.id, 'report_submitted', 'Laporan berhasil dikirim',
         `Laporan ${reportNumber} telah kami terima dan akan segera diperiksa.`, { id: reportId, report_number: reportNumber });
     });

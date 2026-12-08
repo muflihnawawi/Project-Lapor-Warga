@@ -3,6 +3,7 @@ import { query, transaction } from '@/lib/server/db';
 import { requireUser } from '@/lib/server/auth';
 import { audit } from '@/lib/server/events';
 import { findAccessibleReport, serializeDetail, getReportRow, validateReportFields } from '@/lib/server/reports';
+import { publishReport } from '@/lib/server/realtime';
 
 export const GET = handle(async (req, { params }) => {
   const user = await requireUser(req);
@@ -23,6 +24,7 @@ export const PATCH = handle(async (req, { params }) => {
     [...keys.map((k) => data[k]), new Date(), r.id]
   );
   if (!res.affectedRows) throw Errors.conflict('REPORT_NOT_EDITABLE', 'Laporan tidak lagi berstatus submitted');
+  publishReport(undefined, r);
   return ok(await serializeDetail(await getReportRow(r.id), user), 'Laporan berhasil diperbarui');
 });
 
@@ -35,6 +37,7 @@ export const DELETE = handle(async (req, { params }) => {
   }
   await transaction(async (conn) => {
     await query('UPDATE reports SET deleted_at = ?, updated_at = ? WHERE id = ?', [new Date(), new Date(), r.id], conn);
+    publishReport(conn, r);
     await audit(conn, user.id, 'report.deleted', 'report', r.id, { report_number: r.report_number, status: r.status }, clientIp(req));
   });
   return ok(undefined, 'Laporan berhasil dihapus');

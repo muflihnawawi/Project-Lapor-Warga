@@ -6,6 +6,7 @@ import { findAccessibleReport } from '@/lib/server/reports';
 import { findDepartment } from '@/lib/server/departments';
 import { serializeAssignment } from '@/lib/server/assignments';
 import { lockReport, recordTransition, closeAssignments, text } from '@/lib/server/workflow';
+import { publishReport } from '@/lib/server/realtime';
 
 /**
  * POST /reports/{id}/department-assignment (admin)
@@ -47,6 +48,7 @@ export const POST = handle(async (req, { params }) => {
         [id, report.id, dept.id, admin.id, notes, reason, new Date()], conn
       );
       await query('UPDATE reports SET department_id = ?, assigned_officer_id = NULL, updated_at = ? WHERE id = ?', [dept.id, new Date(), report.id], conn);
+      publishReport(conn, locked);
       await audit(conn, admin.id, 'report.department_reassigned', 'report', report.id,
         { from_department_id: locked.department_id, to_department_id: dept.id, reason }, ip);
       await notify(conn, report.user_id, 'report_assigned_department', 'Dinas tujuan diperbarui',

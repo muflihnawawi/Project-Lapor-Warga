@@ -7,6 +7,7 @@ import {
   ShieldCheck, RotateCcw, MessageSquareWarning, HelpCircle,
 } from 'lucide-react';
 import { api, qs } from '@/lib/client/api';
+import { useLiveRefresh } from '@/lib/client/realtime';
 import { timeAgo } from '@/lib/client/constants';
 import { useToast } from '@/components/Providers';
 import { PageHeader, PageLoader, EmptyState, Pagination, ErrorBox } from '@/components/ui';
@@ -40,6 +41,7 @@ export default function NotificationsPage() {
     api(`/notifications${qs({ is_read: tab, page, per_page: 15 })}`).then(setResult).catch((e) => setError(e.message));
   }, [tab, page]);
   useEffect(() => { setResult(null); load(); }, [load]);
+  useLiveRefresh(load, (e) => e.type === 'notification', 150);
 
   const open = async (n) => {
     if (!n.is_read) {

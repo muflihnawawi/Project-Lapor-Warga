@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/components/Providers';
 import { api } from '@/lib/client/api';
+import { useLiveRefresh, isReportListEvent } from '@/lib/client/realtime';
 import { STATUS, STATUS_FLOW } from '@/lib/client/constants';
 import { PageLoader, StatCard, EmptyState, ErrorBox } from '@/components/ui';
 import ReportItem from '@/components/ReportItem';
@@ -20,6 +21,7 @@ export default function DashboardPage() {
   useEffect(() => {
     api('/dashboard').then((r) => setData(r.data)).catch((e) => setError(e.message));
   }, []);
+  useLiveRefresh(() => api('/dashboard').then((r) => setData(r.data)).catch(() => {}), isReportListEvent, 600);
 
   if (error) return <ErrorBox message={error} />;
   if (!data) return <PageLoader />;

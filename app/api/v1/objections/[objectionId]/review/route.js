@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/server/auth';
 import { notify, notifyRole, audit } from '@/lib/server/events';
 import { OBJECTION_SELECT, serializeObjections } from '@/lib/server/objections';
 import { lockReport, recordTransition, closeAssignments, text } from '@/lib/server/workflow';
+import { publishReport } from '@/lib/server/realtime';
 
 const FINAL = ['rejected', 'reopened'];
 
@@ -35,6 +36,7 @@ export const POST = handle(async (req, { params }) => {
       'UPDATE report_objections SET status = ?, decision = ?, decision_reason = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?',
       [status, decision, reason, admin.id, new Date(), id], conn
     );
+    publishReport(conn, report, 'objection');
     await audit(conn, admin.id, `objection.${decision}`, 'report_objection', id, { report_id: report.id, reason }, ip);
 
     if (decision === 'reopen') {

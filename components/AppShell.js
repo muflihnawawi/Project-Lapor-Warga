@@ -7,7 +7,8 @@ import {
   Home, FilePlus2, FileText, Globe2, Bell, UserCircle2, LogOut, Menu, X, LayoutDashboard, ClipboardList, Users, Tags,
   BarChart3, ScrollText, Megaphone, Building2, MessageSquareWarning, HardHat,
 } from 'lucide-react';
-import { useAuth } from '@/components/Providers';
+import { useAuth, useToast } from '@/components/Providers';
+import { useRealtime, useRealtimeStatus } from '@/lib/client/realtime';
 import { Logo, Avatar, PageLoader } from '@/components/ui';
 import { api } from '@/lib/client/api';
 import { ROLE_LABEL } from '@/lib/client/constants';
@@ -105,6 +106,8 @@ export default function AppShell({ children }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
+  const toast = useToast();
+  const live = useRealtimeStatus();
 
   useEffect(() => {
     if (ready && !user) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
@@ -119,12 +122,22 @@ export default function AppShell({ children }) {
   useEffect(() => {
     if (!user) return;
     loadUnread();
-    const t = setInterval(loadUnread, 30000);
+    // Cadangan bila koneksi real-time terputus; pembaruan utama datang dari stream.
+    const t = setInterval(loadUnread, 60000);
     window.addEventListener('lw-notif', loadUnread);
     return () => { clearInterval(t); window.removeEventListener('lw-notif', loadUnread); };
   }, [user, loadUnread]);
 
   useEffect(() => setOpen(false), [pathname]);
+
+  // Notifikasi baru langsung memperbarui badge dan menampilkan toast tanpa refresh.
+  useRealtime((e) => {
+    if (e.type === 'ready' && e.reconnected) loadUnread();
+    if (e.type !== 'notification') return;
+    loadUnread();
+    window.dispatchEvent(new Event('lw-notif'));
+    if (e.notification?.type !== 'report_submitted') toast.info(e.notification?.title || 'Notifikasi baru');
+  });
 
   if (!ready || !user) return <PageLoader />;
   const theme = THEMES[user.role] || THEMES.citizen;
@@ -198,6 +211,11 @@ export default function AppShell({ children }) {
           </button>
           <div className="lg:hidden"><Logo /></div>
           <div className="ml-auto flex items-center gap-2">
+            <span className={`hidden items-center gap-1.5 text-xs font-medium sm:inline-flex ${live ? 'text-emerald-600' : 'text-slate-400'}`}
+              title={live ? 'Pembaruan langsung aktif' : 'Menyambungkan pembaruan langsung…'}>
+              <span className={`h-2 w-2 rounded-full ${live ? 'animate-pulse bg-emerald-500' : 'bg-slate-300'}`} />
+              {live ? 'Langsung' : 'Menyambung…'}
+            </span>
             <span className="chip hidden bg-accent/10 text-accent ring-accent/20 sm:inline-flex">{ROLE_LABEL[user.role]}</span>
             <Link href="/notifikasi" className="relative rounded-xl p-2.5 text-slate-600 hover:bg-slate-100" aria-label="Notifikasi">
               <Bell className="h-5 w-5" />
